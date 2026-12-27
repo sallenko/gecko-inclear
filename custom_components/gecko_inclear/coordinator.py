@@ -34,6 +34,7 @@ from .decode import (
     UnsupportedSpaError,
     decode,
 )
+from .schedule import get_passes, times
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ class InClearData:
     spa_id: str
     filtration: list[str] | None
     economy: list[str] | None
+    passes: tuple[Any, ...] | None
     stale: bool
 
 
@@ -89,8 +91,10 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
                 or time.monotonic() - self._refreshed_at >= REFRESH_SECONDS
             ):
                 await self._async_read_inclear(facade.spa)
+                await facade.water_care.async_refresh_schedules()
             spa = decode(facade.spa.struct.status_block)
             filtration, economy = self._schedules(facade)
+            passes = get_passes(facade.water_care)
             spa_id = str(manager.unique_id)
         except UnsupportedSpaError as err:
             raise UpdateFailed(f"Unknown spa data layout: {err}") from err
@@ -102,6 +106,7 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
             spa_id=spa_id,
             filtration=filtration,
             economy=economy,
+            passes=passes,
             stale=self._is_stale(spa.water_temp),
         )
 
@@ -174,6 +179,79 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
                     if not await self._async_read_inclear(spa):
                         continue
                     if taken is None or taken(decode(spa.struct.status_block)):
+                        confirmed = True
+                        break
+            except (UpdateFailed, UnsupportedSpaError, AttributeError, TypeError) as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="no_answer"
+                ) from err
+        await self.async_refresh()
+        if not confirmed:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="not_taken"
+            )
+
+    async def async_change_filtration(
+        self,
+        slot: int,
+        change: Callable[[Any], Any],
+    ) -> None:
+        """Add, move or remove one filtration pass, and check that it took.
+
+        change gets the present pass, or None, and returns the new one, or None.
+        """
+        async with self._write_lock:
+            try:
+                facade = self._manager().facade
+                care = facade.water_care
+                # Passes are numbered by position, so work from a fresh list
+                await care.async_refresh_schedules()
+                before = get_passes(care)
+                if before is None or not facade.spa.is_responding_to_pings:
+                    raise UpdateFailed("The spa did not send its schedules")
+                shown = self.data.passes
+                if shown is None or [times(item) for item in shown] != [
+                    times(item) for item in before
+                ]:
+                    self.config_entry.async_create_background_task(
+                        self.hass, self.async_refresh(), "refresh filtration"
+                    )
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN, translation_key="pass_changed"
+                    )
+                old = before[slot] if slot < len(before) else None
+                new = change(old)
+                wanted = [times(item) for item in before if item is not old]
+                if new is not None:
+                    wanted.append(times(new))
+                if old is None and new is None:
+                    return
+                if new is None:
+                    await care.async_delete_schedule(old)
+                elif old is None:
+                    await care.async_add_schedule(
+                        care.mode,
+                        new.schedule_type,
+                        new.start_day,
+                        new.start_hour,
+                        new.start_minute,
+                        new.stop_hour,
+                        new.stop_minute,
+                        new.stop_day,
+                    )
+                else:
+                    await care.async_modify_schedule(new)
+                confirmed = False
+                for attempt in range(3):
+                    if attempt:
+                        await asyncio.sleep(2)
+                        await care.async_refresh_schedules()
+                    after = get_passes(care)
+                    if (
+                        after is not None
+                        and sorted(times(item) for item in after)
+                        == sorted(wanted)
+                    ):
                         confirmed = True
                         break
             except (UpdateFailed, UnsupportedSpaError, AttributeError, TypeError) as err:

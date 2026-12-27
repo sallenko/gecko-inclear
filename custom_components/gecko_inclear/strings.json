@@ -49,6 +49,9 @@
       },
       "salt_raw": {
         "name": "Salt measurement raw value"
+      },
+      "filtration_hours": {
+        "name": "Filtration per day"
       }
     },
     "binary_sensor": {
@@ -85,11 +88,31 @@
     "switch": {
       "boost": {
         "name": "Bromine boost"
+      },
+      "pass_1": {
+        "name": "Filtration pass 1"
+      },
+      "pass_2": {
+        "name": "Filtration pass 2"
       }
     },
     "button": {
       "measure_salt": {
         "name": "Measure salt"
+      }
+    },
+    "time": {
+      "pass_1_start": {
+        "name": "Pass 1 start"
+      },
+      "pass_1_stop": {
+        "name": "Pass 1 stop"
+      },
+      "pass_2_start": {
+        "name": "Pass 2 start"
+      },
+      "pass_2_stop": {
+        "name": "Pass 2 stop"
       }
     }
   },
@@ -102,6 +125,12 @@
     },
     "boost_blocked": {
       "message": "Boost not started: in.clear is off or the salt level is out of range."
+    },
+    "bad_time": {
+      "message": "The pass must stop later on the same day than it starts."
+    },
+    "pass_changed": {
+      "message": "The passes had changed in the spa. Check the times and try again."
     }
   }
 }

@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .coordinator import InClearConfigEntry, InClearData
 from .decode import SALT_STATES
 from .entity import InClearEntity
+from .schedule import hours_per_day
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -90,6 +91,14 @@ SENSORS = (
         key="filtration",
         translation_key="filtration",
         value=lambda data: _times(data.filtration),
+    ),
+    InClearSensorDescription(
+        key="filtration_hours",
+        translation_key="filtration_hours",
+        native_unit_of_measurement=UnitOfTime.HOURS,
+        value=lambda data: (
+            None if data.passes is None else hours_per_day(data.passes)
+        ),
     ),
     InClearSensorDescription(
         key="economy",

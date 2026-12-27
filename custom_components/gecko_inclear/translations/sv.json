@@ -49,6 +49,9 @@
       },
       "salt_raw": {
         "name": "Saltmätning råvärde"
+      },
+      "filtration_hours": {
+        "name": "Filtrering per dygn"
       }
     },
     "binary_sensor": {
@@ -85,11 +88,31 @@
     "switch": {
       "boost": {
         "name": "Brom-boost"
+      },
+      "pass_1": {
+        "name": "Filtreringspass 1"
+      },
+      "pass_2": {
+        "name": "Filtreringspass 2"
       }
     },
     "button": {
       "measure_salt": {
         "name": "Mät bromsalt"
+      }
+    },
+    "time": {
+      "pass_1_start": {
+        "name": "Pass 1 från"
+      },
+      "pass_1_stop": {
+        "name": "Pass 1 till"
+      },
+      "pass_2_start": {
+        "name": "Pass 2 från"
+      },
+      "pass_2_stop": {
+        "name": "Pass 2 till"
       }
     }
   },
@@ -102,6 +125,12 @@
     },
     "boost_blocked": {
       "message": "Boost startas inte: in.clear är avstängt eller bromsaltet är utanför gränsen."
+    },
+    "bad_time": {
+      "message": "Passet måste sluta senare samma dag än det börjar."
+    },
+    "pass_changed": {
+      "message": "Passen hade ändrats i badet. Kontrollera tiderna och försök igen."
     }
   }
 }
