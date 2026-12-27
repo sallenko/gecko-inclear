@@ -1,0 +1,99 @@
+"""Sensors for Gecko in.clear."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .coordinator import InClearConfigEntry, InClearData
+from .decode import SALT_STATES
+from .entity import InClearEntity
+
+
+@dataclass(frozen=True, kw_only=True)
+class InClearSensorDescription(SensorEntityDescription):
+    """Describes a sensor."""
+
+    value: Callable[[InClearData], str | float | None]
+
+
+SENSORS = (
+    InClearSensorDescription(
+        key="salt",
+        translation_key="salt",
+        device_class=SensorDeviceClass.ENUM,
+        options=SALT_STATES,
+        value=lambda data: data.spa.salt,
+    ),
+    InClearSensorDescription(
+        key="maintenance_level",
+        translation_key="maintenance_level",
+        value=lambda data: data.spa.maintenance_level,
+    ),
+    InClearSensorDescription(
+        key="boost_level",
+        translation_key="boost_level",
+        value=lambda data: data.spa.boost_level,
+    ),
+    InClearSensorDescription(
+        key="boost_hours",
+        translation_key="boost_hours",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.HOURS,
+        value=lambda data: data.spa.boost_hours,
+    ),
+    InClearSensorDescription(
+        key="cell_current",
+        translation_key="cell_current",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda data: data.spa.cell_current,
+    ),
+    InClearSensorDescription(
+        key="heater_temp",
+        translation_key="heater_temp",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value=lambda data: data.spa.heater_temp,
+    ),
+    InClearSensorDescription(
+        key="filtration",
+        translation_key="filtration",
+        value=lambda data: ", ".join(data.filtration)[:255] or "–",
+    ),
+    InClearSensorDescription(
+        key="economy",
+        translation_key="economy",
+        value=lambda data: ", ".join(data.economy)[:255] or "–",
+    ),
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: InClearConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the sensors."""
+    async_add_entities(InClearSensor(entry.runtime_data, item) for item in SENSORS)
+
+
+class InClearSensor(InClearEntity, SensorEntity):
+    """A value read from the spa."""
+
+    entity_description: InClearSensorDescription
+
+    @property
+    def native_value(self) -> str | float | None:
+        """Return the value."""
+        return self.entity_description.value(self.coordinator.data)

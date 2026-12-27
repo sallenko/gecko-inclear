@@ -1,0 +1,69 @@
+{
+  "config": {
+    "abort": {
+      "gecko_missing": "Gecko-integrationen måste läggas till först.",
+      "single_instance_allowed": "Redan tillagd."
+    },
+    "step": {
+      "user": {
+        "title": "Gecko in.clear",
+        "description": "Lägger till värden från in.clear och värmaren. Läser bara, ändrar inget i badet."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "salt": {
+        "name": "Bromsalt",
+        "state": {
+          "ok": "OK",
+          "low_warning": "Börjar ta slut",
+          "low": "För lågt",
+          "high_warning": "Något högt",
+          "high": "För högt"
+        }
+      },
+      "maintenance_level": {
+        "name": "Underhållsnivå"
+      },
+      "boost_level": {
+        "name": "Boost-nivå"
+      },
+      "boost_hours": {
+        "name": "Boosttid"
+      },
+      "cell_current": {
+        "name": "Cellström"
+      },
+      "heater_temp": {
+        "name": "Temperatur vid värmaren"
+      },
+      "filtration": {
+        "name": "Filtreringstider"
+      },
+      "economy": {
+        "name": "Economy-tider"
+      }
+    },
+    "binary_sensor": {
+      "inclear_on": {
+        "name": "in.clear"
+      },
+      "generating": {
+        "name": "Brom tillverkas"
+      },
+      "inclear_flow": {
+        "name": "Flöde i in.clear"
+      },
+      "inclear_flow_error": {
+        "name": "Flödesfel i in.clear"
+      },
+      "heater_flow": {
+        "name": "Flöde vid värmaren"
+      },
+      "stale": {
+        "name": "Gecko visar gamla värden"
+      }
+    }
+  }
+}

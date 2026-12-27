@@ -1,0 +1,134 @@
+"""Reads the data the Gecko integration already holds. Sends nothing to the spa."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import timedelta
+import logging
+import time
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import DOMAIN, GECKO_DOMAIN, SCAN_SECONDS, STALE_AFTER_SECONDS
+from .decode import SpaValues, UnsupportedSpaError, decode
+
+_LOGGER = logging.getLogger(__name__)
+
+type InClearConfigEntry = ConfigEntry[InClearCoordinator]
+
+
+@dataclass(frozen=True)
+class InClearData:
+    """Everything the entities show."""
+
+    spa: SpaValues
+    spa_id: str
+    filtration: list[str]
+    economy: list[str]
+    stale: bool
+
+
+class InClearCoordinator(DataUpdateCoordinator[InClearData]):
+    """Poll the Gecko integration's in-memory copy of the spa data."""
+
+    config_entry: InClearConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: InClearConfigEntry) -> None:
+        """Initialize."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=DOMAIN,
+            update_interval=timedelta(seconds=SCAN_SECONDS),
+        )
+        self._mismatch_since: float | None = None
+
+    def _manager(self) -> Any:
+        """Get the Gecko spa manager with a ready spa."""
+        for manager in self.hass.data.get(GECKO_DOMAIN, {}).values():
+            facade = getattr(manager, "facade", None)
+            if facade is not None and getattr(manager, "can_use_facade", False):
+                return manager
+        raise UpdateFailed("The Gecko integration has no spa connected")
+
+    async def _async_update_data(self) -> InClearData:
+        """Decode the current data."""
+        manager = self._manager()
+        try:
+            facade = manager.facade
+            if not facade.spa.is_responding_to_pings:
+                raise UpdateFailed("The spa is not responding")
+            spa = decode(facade.spa.struct.status_block)
+            filtration, economy = self._schedules(facade)
+            spa_id = str(manager.unique_id)
+        except UnsupportedSpaError as err:
+            raise UpdateFailed(f"Unknown spa data layout: {err}") from err
+        except (AttributeError, TypeError) as err:
+            raise UpdateFailed(f"Gecko integration has changed: {err}") from err
+
+        return InClearData(
+            spa=spa,
+            spa_id=spa_id,
+            filtration=filtration,
+            economy=economy,
+            stale=self._is_stale(spa.water_temp),
+        )
+
+    @staticmethod
+    def _schedules(facade: Any) -> tuple[list[str], list[str]]:
+        """Get the filtration and economy times of the active Water Care mode."""
+        water_care = facade.water_care
+        found: dict[int, list[str]] = {1: [], 2: []}
+        if water_care.mode is not None:
+            for item in water_care.schedules_for_mode(water_care.mode):
+                if int(item.schedule_type) in found:
+                    found[int(item.schedule_type)].append(
+                        f"{_days(int(item.start_day), int(item.stop_day))}"
+                        f"{item.start_time}–{item.stop_time}"
+                    )
+        return found[2], found[1]
+
+    def _is_stale(self, water_temp: float) -> bool:
+        """Tell if the Gecko integration's own sensor has stopped following the spa."""
+        shown = self._shown_temperature()
+        if shown is None or abs(shown - water_temp) < 0.3:
+            self._mismatch_since = None
+            return False
+        now = time.monotonic()
+        if self._mismatch_since is None:
+            self._mismatch_since = now
+        return now - self._mismatch_since >= STALE_AFTER_SECONDS
+
+    def _shown_temperature(self) -> float | None:
+        registry = er.async_get(self.hass)
+        for entry in self.hass.config_entries.async_entries(GECKO_DOMAIN):
+            for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+                if entity.domain != "sensor" or not entity.entity_id.endswith(
+                    "_current_temperature"
+                ):
+                    continue
+                state = self.hass.states.get(entity.entity_id)
+                if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                    return None
+                try:
+                    return float(state.state)
+                except ValueError:
+                    return None
+        return None
+
+
+_DAY_NAMES = ("sön", "mån", "tis", "ons", "tor", "fre", "lör")
+
+
+def _days(start: int, stop: int) -> str:
+    if (start, stop) == (0, 6):
+        return ""
+    if start == stop:
+        return f"{_DAY_NAMES[start]} "
+    return f"{_DAY_NAMES[start]}–{_DAY_NAMES[stop]} "

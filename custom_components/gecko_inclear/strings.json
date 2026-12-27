@@ -1,0 +1,69 @@
+{
+  "config": {
+    "abort": {
+      "gecko_missing": "Add the Gecko integration first.",
+      "single_instance_allowed": "Already added."
+    },
+    "step": {
+      "user": {
+        "title": "Gecko in.clear",
+        "description": "Adds in.clear and heater values. Reads only, changes nothing in the spa."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "salt": {
+        "name": "Bromide salt",
+        "state": {
+          "ok": "OK",
+          "low_warning": "Getting low",
+          "low": "Too low",
+          "high_warning": "Slightly high",
+          "high": "Too high"
+        }
+      },
+      "maintenance_level": {
+        "name": "Maintenance level"
+      },
+      "boost_level": {
+        "name": "Boost level"
+      },
+      "boost_hours": {
+        "name": "Boost duration"
+      },
+      "cell_current": {
+        "name": "Cell current"
+      },
+      "heater_temp": {
+        "name": "Heater temperature"
+      },
+      "filtration": {
+        "name": "Filtration times"
+      },
+      "economy": {
+        "name": "Economy times"
+      }
+    },
+    "binary_sensor": {
+      "inclear_on": {
+        "name": "in.clear"
+      },
+      "generating": {
+        "name": "Generating bromine"
+      },
+      "inclear_flow": {
+        "name": "in.clear flow"
+      },
+      "inclear_flow_error": {
+        "name": "in.clear flow error"
+      },
+      "heater_flow": {
+        "name": "Heater flow"
+      },
+      "stale": {
+        "name": "Gecko shows old values"
+      }
+    }
+  }
+}
