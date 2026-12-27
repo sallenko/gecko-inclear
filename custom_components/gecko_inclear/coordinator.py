@@ -13,8 +13,9 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
@@ -34,11 +35,28 @@ from .decode import (
     UnsupportedSpaError,
     decode,
 )
-from .schedule import get_passes, times
+from .schedule import (
+    Place,
+    Times,
+    assign,
+    default_places,
+    get_passes,
+    next_times,
+    overlap,
+    times,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 type InClearConfigEntry = ConfigEntry[InClearCoordinator]
+
+
+@dataclass(frozen=True)
+class PassPlace:
+    """One numbered filtration pass."""
+
+    item: Any | None
+    next_times: Times | None
 
 
 @dataclass(frozen=True)
@@ -50,6 +68,7 @@ class InClearData:
     filtration: list[str] | None
     economy: list[str] | None
     passes: tuple[Any, ...] | None
+    places: tuple[PassPlace, ...]
     stale: bool
 
 
@@ -70,6 +89,48 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
         self._mismatch_since: float | None = None
         self._refreshed_at: float | None = None
         self._write_lock = asyncio.Lock()
+        self._store: Store[dict[str, list[list[Any]]]] = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}"
+        )
+        # The passes of each Water Care mode
+        self._places: dict[str, list[Place]] = {}
+        self._saved: dict[str, list[list[Any]]] = {}
+
+    async def _async_setup(self) -> None:
+        """Load which pass is which."""
+        for mode, places in (await self._store.async_load() or {}).items():
+            self._places[mode] = [Place(tuple(item), used) for item, used in places]
+        self._saved = self._stored()
+
+    def _mode_places(self, water_care: Any) -> list[Place]:
+        return self._places.setdefault(str(water_care.mode), default_places())
+
+    def _place_passes(
+        self, water_care: Any, passes: tuple[Any, ...] | None
+    ) -> tuple[PassPlace, ...]:
+        """Find out which pass is which."""
+        if passes is None:
+            return ()
+        places = self._mode_places(water_care)
+        found = assign(passes, places)
+        return tuple(
+            PassPlace(
+                item, None if item is not None else next_times(index, places, passes)
+            )
+            for index, item in enumerate(found)
+        )
+
+    async def _async_save_places(self) -> None:
+        """Save which pass is which, if that is news."""
+        if (stored := self._stored()) != self._saved:
+            await self._store.async_save(stored)
+            self._saved = stored
+
+    def _stored(self) -> dict[str, list[list[Any]]]:
+        return {
+            mode: [[list(place.times), place.used] for place in places]
+            for mode, places in self._places.items()
+        }
 
     def _manager(self) -> Any:
         """Get the Gecko spa manager with a ready spa."""
@@ -95,6 +156,8 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
             spa = decode(facade.spa.struct.status_block)
             filtration, economy = self._schedules(facade)
             passes = get_passes(facade.water_care)
+            places = self._place_passes(facade.water_care, passes)
+            await self._async_save_places()
             spa_id = str(manager.unique_id)
         except UnsupportedSpaError as err:
             raise UpdateFailed(f"Unknown spa data layout: {err}") from err
@@ -107,6 +170,7 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
             filtration=filtration,
             economy=economy,
             passes=passes,
+            places=places,
             stale=self._is_stale(spa.water_temp),
         )
 
@@ -219,13 +283,23 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
                     raise HomeAssistantError(
                         translation_domain=DOMAIN, translation_key="pass_changed"
                     )
-                old = before[slot] if slot < len(before) else None
+                places = self._mode_places(care)
+                old = assign(before, places)[slot]
                 new = change(old)
                 wanted = [times(item) for item in before if item is not old]
                 if new is not None:
+                    if any(overlap(times(new), item) for item in wanted):
+                        raise ServiceValidationError(
+                            translation_domain=DOMAIN, translation_key="overlap"
+                        )
                     wanted.append(times(new))
                 if old is None and new is None:
                     return
+                # Settle which place the pass belongs to before the spa changes
+                remembered = places[slot].times
+                places[slot].used = new is not None
+                if new is not None:
+                    places[slot].times = times(new)
                 if new is None:
                     await care.async_delete_schedule(old)
                 elif old is None:
@@ -258,6 +332,8 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
                 raise HomeAssistantError(
                     translation_domain=DOMAIN, translation_key="no_answer"
                 ) from err
+        if not confirmed:
+            places[slot].times = remembered
         await self.async_refresh()
         if not confirmed:
             raise HomeAssistantError(

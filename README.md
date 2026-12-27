@@ -10,7 +10,7 @@ Bromide salt, maintenance level, boost level and duration, cell current, generat
 
 ## Controls
 
-Two filtration passes in the active Water Care mode can be added, moved and removed. Maintenance level (1-20), boost level (1-8), boost on/off, and measure salt. A boost is refused when in.clear is off or the salt level is out of range. Nothing is changed unless you ask for it.
+Two filtration passes in the active Water Care mode can be added, moved and removed. A pass that is turned off is removed from the spa, but its times are remembered. Passes that would overlap are refused. Maintenance level (1-20), boost level (1-8), boost on/off, and measure salt. A boost is refused when in.clear is off or the salt level is out of range. Nothing is changed unless you ask for it.
 
 ## Requirements
 

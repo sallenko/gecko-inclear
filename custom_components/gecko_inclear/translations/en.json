@@ -127,10 +127,13 @@
       "message": "Boost not started: in.clear is off or the salt level is out of range."
     },
     "bad_time": {
-      "message": "The pass must stop later on the same day than it starts."
+      "message": "The pass cannot start and stop at the same time."
     },
     "pass_changed": {
       "message": "The passes had changed in the spa. Check the times and try again."
+    },
+    "overlap": {
+      "message": "The passes would overlap. Nothing was changed."
     }
   }
 }

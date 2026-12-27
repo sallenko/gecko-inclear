@@ -1,6 +1,5 @@
 """The in.clear boost."""
 
-from datetime import time
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
@@ -12,10 +11,6 @@ from .const import DOMAIN, PASS_COUNT
 from .coordinator import InClearConfigEntry, InClearCoordinator
 from .decode import ACTION_BOOST_OFF, ACTION_BOOST_ON, POS_ACTION, SALT_HIGH, SALT_LOW
 from .entity import InClearEntity
-from .schedule import EVERY_DAY
-
-# What a pass is set to when it is turned on, every day
-DEFAULTS = ((time(8), time(12)), (time(16), time(20)))
 
 BOOST = SwitchEntityDescription(key="boost", translation_key="boost")
 
@@ -73,14 +68,25 @@ class PassSwitch(InClearEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        """Return true if this pass exists, or is the next one to add."""
-        passes = self.coordinator.data.passes
-        return super().available and passes is not None and self._slot <= len(passes)
+        """Return true if the spa tells its passes."""
+        return super().available and bool(self.coordinator.data.places)
 
     @property
     def is_on(self) -> bool:
         """Return true if the spa has this pass."""
-        return self._slot < len(self.coordinator.data.passes or ())
+        places = self.coordinator.data.places
+        return bool(places) and places[self._slot].item is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str] | None:
+        """Return the times that turning on would give."""
+        places = self.coordinator.data.places
+        if not places or (wanted := places[self._slot].next_times) is None:
+            return None
+        return {
+            "next_start": f"{wanted[2]:02d}:{wanted[3]:02d}",
+            "next_stop": f"{wanted[4]:02d}:{wanted[5]:02d}",
+        }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Add the pass."""
@@ -89,18 +95,21 @@ class PassSwitch(InClearEntity, SwitchEntity):
             GeckoWatercareScheduleType,
         )
 
-        start, stop = DEFAULTS[self._slot]
+        places = self.coordinator.data.places
+        wanted = places[self._slot].next_times if places else None
+        if self.is_on:
+            return
+        if wanted is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="overlap"
+            )
 
         def change(old: Any) -> Any:
             return old or GeckoWatercareSchedule(
                 0,
                 GeckoWatercareScheduleType.FILTRATION,
                 0,
-                *EVERY_DAY,
-                start.hour,
-                start.minute,
-                stop.hour,
-                stop.minute,
+                *wanted,
             )
 
         await self.coordinator.async_change_filtration(self._slot, change)

@@ -127,10 +127,13 @@
       "message": "Boost startas inte: in.clear är avstängt eller bromsaltet är utanför gränsen."
     },
     "bad_time": {
-      "message": "Passet måste sluta senare samma dag än det börjar."
+      "message": "Passet kan inte börja och sluta samma tid."
     },
     "pass_changed": {
       "message": "Passen hade ändrats i badet. Kontrollera tiderna och försök igen."
+    },
+    "overlap": {
+      "message": "Passen överlappar varandra. Inget är ändrat."
     }
   }
 }

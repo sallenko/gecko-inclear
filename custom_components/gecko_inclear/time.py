@@ -14,8 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import DOMAIN, PASS_COUNT
 from .coordinator import InClearConfigEntry, InClearCoordinator
 from .entity import InClearEntity
-
-LAST_MINUTE = 23 * 60 + 59
+from .schedule import DAY_MINUTES
 
 
 async def async_setup_entry(
@@ -46,8 +45,8 @@ class PassTime(InClearEntity, TimeEntity):
 
     @property
     def _pass(self) -> Any:
-        passes = self.coordinator.data.passes or ()
-        return passes[self._slot] if self._slot < len(passes) else None
+        places = self.coordinator.data.places
+        return places[self._slot].item if places else None
 
     @property
     def available(self) -> bool:
@@ -75,13 +74,10 @@ class PassStart(PassTime):
         def change(old: Any) -> Any:
             if old is None:
                 raise _bad_time()
-            start = value.hour * 60 + value.minute
             length = (old.stop_hour - old.start_hour) * 60 + (
                 old.stop_minute - old.start_minute
             )
-            stop = min(start + length, LAST_MINUTE) if length > 0 else start
-            if stop <= start:
-                raise _bad_time()
+            stop = (value.hour * 60 + value.minute + length) % DAY_MINUTES
             return replace(
                 old,
                 start_hour=value.hour,
@@ -102,7 +98,7 @@ class PassStop(PassTime):
         """Change the length of the pass."""
 
         def change(old: Any) -> Any:
-            if old is None or (value.hour, value.minute) <= (
+            if old is None or (value.hour, value.minute) == (
                 old.start_hour,
                 old.start_minute,
             ):
