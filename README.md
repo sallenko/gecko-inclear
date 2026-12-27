@@ -2,11 +2,15 @@
 
 Shows in.clear (bromine) and heater values that the [Gecko integration](https://github.com/gazoodle/gecko-home-assistant) already receives from the spa but does not display.
 
-**Read only.** It sends nothing to the spa.
+It can also change the maintenance and boost levels, start and stop a boost, and start the salt measurement. Every change is read back from the spa, and reported as an error if the spa did not take it.
 
 ## Sensors
 
 Bromide salt, maintenance level, boost level and duration, cell current, generating bromine, in.clear flow and flow error, heater temperature, heater flow, filtration and economy times, and a warning when the Gecko integration shows old values.
+
+## Controls
+
+Maintenance level (1-20), boost level (1-8), boost on/off, and measure salt. A boost is refused when in.clear is off or the salt level is out of range. Nothing is changed unless you ask for it.
 
 ## Requirements
 

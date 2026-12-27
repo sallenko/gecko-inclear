@@ -40,6 +40,12 @@ BINARY_SENSORS = (
         value=lambda data: data.spa.inclear_flow,
     ),
     InClearBinaryDescription(
+        key="measuring",
+        translation_key="measuring",
+        device_class=BinarySensorDeviceClass.RUNNING,
+        value=lambda data: data.spa.measuring,
+    ),
+    InClearBinaryDescription(
         key="inclear_flow_error",
         translation_key="inclear_flow_error",
         device_class=BinarySensorDeviceClass.PROBLEM,

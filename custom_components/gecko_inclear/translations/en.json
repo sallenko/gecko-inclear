@@ -7,7 +7,7 @@
     "step": {
       "user": {
         "title": "Gecko in.clear",
-        "description": "Adds in.clear and heater values. Reads only, changes nothing in the spa."
+        "description": "Shows in.clear and heater values, and lets you change levels and start a boost."
       }
     }
   },
@@ -43,6 +43,12 @@
       },
       "economy": {
         "name": "Economy times"
+      },
+      "boost_remaining": {
+        "name": "Boost remaining"
+      },
+      "salt_raw": {
+        "name": "Salt measurement raw value"
       }
     },
     "binary_sensor": {
@@ -63,7 +69,39 @@
       },
       "stale": {
         "name": "Gecko shows old values"
+      },
+      "measuring": {
+        "name": "Measuring salt"
       }
+    },
+    "number": {
+      "set_maintenance_level": {
+        "name": "Set maintenance level"
+      },
+      "set_boost_level": {
+        "name": "Set boost level"
+      }
+    },
+    "switch": {
+      "boost": {
+        "name": "Bromine boost"
+      }
+    },
+    "button": {
+      "measure_salt": {
+        "name": "Measure salt"
+      }
+    }
+  },
+  "exceptions": {
+    "no_answer": {
+      "message": "The spa did not answer. No change is confirmed."
+    },
+    "not_taken": {
+      "message": "The spa did not confirm the change. Check the keypad."
+    },
+    "boost_blocked": {
+      "message": "Boost not started: in.clear is off or the salt level is out of range."
     }
   }
 }

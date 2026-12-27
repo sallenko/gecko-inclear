@@ -25,6 +25,12 @@ class InClearSensorDescription(SensorEntityDescription):
     value: Callable[[InClearData], str | float | None]
 
 
+def _times(times: list[str] | None) -> str | None:
+    if times is None:
+        return None
+    return ", ".join(times)[:255] or "–"
+
+
 SENSORS = (
     InClearSensorDescription(
         key="salt",
@@ -58,6 +64,20 @@ SENSORS = (
         value=lambda data: data.spa.cell_current,
     ),
     InClearSensorDescription(
+        key="boost_remaining",
+        translation_key="boost_remaining",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda data: data.spa.boost_remaining,
+    ),
+    InClearSensorDescription(
+        key="salt_raw",
+        translation_key="salt_raw",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda data: data.spa.salt_raw,
+    ),
+    InClearSensorDescription(
         key="heater_temp",
         translation_key="heater_temp",
         device_class=SensorDeviceClass.TEMPERATURE,
@@ -69,12 +89,12 @@ SENSORS = (
     InClearSensorDescription(
         key="filtration",
         translation_key="filtration",
-        value=lambda data: ", ".join(data.filtration)[:255] or "–",
+        value=lambda data: _times(data.filtration),
     ),
     InClearSensorDescription(
         key="economy",
         translation_key="economy",
-        value=lambda data: ", ".join(data.economy)[:255] or "–",
+        value=lambda data: _times(data.economy),
     ),
 )
 

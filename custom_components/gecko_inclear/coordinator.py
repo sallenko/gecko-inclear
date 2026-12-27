@@ -1,7 +1,9 @@
-"""Reads the data the Gecko integration already holds. Sends nothing to the spa."""
+"""Reads in.clear through the Gecko integration, and changes it on request."""
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 import logging
@@ -11,11 +13,27 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, GECKO_DOMAIN, SCAN_SECONDS, STALE_AFTER_SECONDS
-from .decode import SpaValues, UnsupportedSpaError, decode
+from .const import (
+    DOMAIN,
+    GECKO_DOMAIN,
+    REFRESH_SECONDS,
+    SCAN_SECONDS,
+    STALE_AFTER_SECONDS,
+)
+from .decode import (
+    INCLEAR_CONFIG_LIB,
+    INCLEAR_LENGTH,
+    INCLEAR_START,
+    INCLEAR_STATUS_LIB,
+    PACK_INCLEAR,
+    SpaValues,
+    UnsupportedSpaError,
+    decode,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,8 +46,8 @@ class InClearData:
 
     spa: SpaValues
     spa_id: str
-    filtration: list[str]
-    economy: list[str]
+    filtration: list[str] | None
+    economy: list[str] | None
     stale: bool
 
 
@@ -48,6 +66,8 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
             update_interval=timedelta(seconds=SCAN_SECONDS),
         )
         self._mismatch_since: float | None = None
+        self._refreshed_at: float | None = None
+        self._write_lock = asyncio.Lock()
 
     def _manager(self) -> Any:
         """Get the Gecko spa manager with a ready spa."""
@@ -64,6 +84,11 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
             facade = manager.facade
             if not facade.spa.is_responding_to_pings:
                 raise UpdateFailed("The spa is not responding")
+            if (
+                self._refreshed_at is None
+                or time.monotonic() - self._refreshed_at >= REFRESH_SECONDS
+            ):
+                await self._async_read_inclear(facade.spa)
             spa = decode(facade.spa.struct.status_block)
             filtration, economy = self._schedules(facade)
             spa_id = str(manager.unique_id)
@@ -80,10 +105,94 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
             stale=self._is_stale(spa.water_temp),
         )
 
+    async def _async_read_inclear(self, spa: Any) -> bool:
+        """Read the in.clear block again.
+
+        The Gecko integration only re-reads the main spa pack, and otherwise
+        relies on the spa pushing every in.clear change.
+        """
+        # Comes with the Gecko integration, which is loaded by now
+        from geckolib.driver import GeckoStatusBlockProtocolHandler  # noqa: PLC0415
+
+        protocol = spa._protocol  # noqa: SLF001
+        if protocol is None:
+            return False
+        done = await spa.struct.get(
+            protocol,
+            lambda: GeckoStatusBlockProtocolHandler.request(
+                protocol.get_and_increment_sequence_counter(),
+                INCLEAR_START,
+                INCLEAR_LENGTH,
+                parms=spa.sendparms,
+            ),
+            5,
+        )
+        if done:
+            self._refreshed_at = time.monotonic()
+        return done
+
+    async def async_write(
+        self,
+        pos: int,
+        value: int,
+        taken: Callable[[SpaValues], bool] | None = None,
+    ) -> None:
+        """Send one value to in.clear, and check that the spa took it."""
+        from geckolib.driver import GeckoPackCommandProtocolHandler  # noqa: PLC0415
+
+        async with self._write_lock:
+            try:
+                spa = self._manager().facade.spa
+                # Never write to a layout this integration does not know
+                decode(spa.struct.status_block)
+                protocol = spa._protocol  # noqa: SLF001
+                if protocol is None or not spa.is_responding_to_pings:
+                    raise UpdateFailed("The spa is not responding")
+                # in.clear is a pack of its own. A write that quotes the main
+                # spa pack is acknowledged, but then thrown away.
+                reply = await protocol.get(
+                    lambda: GeckoPackCommandProtocolHandler.set_value(
+                        protocol.get_and_increment_sequence_counter(command=True),
+                        PACK_INCLEAR,
+                        INCLEAR_CONFIG_LIB,
+                        INCLEAR_STATUS_LIB,
+                        pos,
+                        1,
+                        value,
+                        parms=spa.sendparms,
+                    ),
+                    None,
+                    1,
+                )
+                if reply is None:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN, translation_key="no_answer"
+                    )
+                confirmed = False
+                for _ in range(4):
+                    await asyncio.sleep(2)
+                    if not await self._async_read_inclear(spa):
+                        continue
+                    if taken is None or taken(decode(spa.struct.status_block)):
+                        confirmed = True
+                        break
+            except (UpdateFailed, UnsupportedSpaError, AttributeError, TypeError) as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="no_answer"
+                ) from err
+        await self.async_refresh()
+        if not confirmed:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="not_taken"
+            )
+
     @staticmethod
-    def _schedules(facade: Any) -> tuple[list[str], list[str]]:
+    def _schedules(facade: Any) -> tuple[list[str] | None, list[str] | None]:
         """Get the filtration and economy times of the active Water Care mode."""
         water_care = facade.water_care
+        if not water_care.schedules:
+            # Not every in.touch2 answers the schedule request
+            return None, None
         found: dict[int, list[str]] = {1: [], 2: []}
         if water_care.mode is not None:
             for item in water_care.schedules_for_mode(water_care.mode):

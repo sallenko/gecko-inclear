@@ -1,6 +1,6 @@
 """Decode in.clear and heater values from the spa's raw status block.
 
-Read only. Offsets come from geckolib 1.0.20: inclear-32k-cfg-2,
+Offsets come from geckolib 1.0.20: inclear-32k-cfg-2,
 inclear-32k-log-3 and inyt-log-61.
 """
 
@@ -14,6 +14,18 @@ SPA_LOG_VERSION = 61
 PACK_INCLEAR = 5
 INCLEAR_CONFIG_LIB = 2
 INCLEAR_STATUS_LIB = 3
+
+# The part of the status block that belongs to in.clear
+INCLEAR_START = 512
+INCLEAR_LENGTH = 80
+
+# Writable positions, and the values that POS_ACTION takes
+POS_MAINTENANCE_LEVEL = 513
+POS_BOOST_LEVEL = 514
+POS_ACTION = 573
+ACTION_BOOST_OFF = 3
+ACTION_BOOST_ON = 4
+ACTION_MEASURE_ON = 6
 
 SALT_OK = "ok"
 SALT_LOW_WARNING = "low_warning"
@@ -36,6 +48,9 @@ class SpaValues:
     maintenance_level: int
     boost_level: int
     boost_hours: float | None
+    boost_remaining: int
+    measuring: bool
+    salt_raw: int
     cell_current: int
     inclear_flow: bool
     inclear_flow_error: bool
@@ -90,12 +105,15 @@ def decode(block: bytes) -> SpaValues:
             if 1 <= boost_level <= 8
             else None
         ),
+        boost_remaining=_word(block, 550) << 16 | _word(block, 552),
+        measuring=bool(block[545] & 0x08),
+        salt_raw=_word(block, 568),
         cell_current=_word(block, 564),
         inclear_flow=bool(block[545] & 0x01),
         inclear_flow_error=bool(block[570] & 0x40),
         heater_temp=round(_word(block, 317) / 18, 1),
         circulating=circulating,
-        # Without circulation there is no flow to judge, which is normal
-        heater_flow=bool(block[280] & 0x01) if circulating else None,
+        # The spa only detects flow while the heater is on
+        heater_flow=bool(block[280] & 0x01) if block[260] & 0x20 else None,
         water_temp=round(_word(block, 277) / 18, 1),
     )

@@ -1,11 +1,17 @@
-"""Show in.clear and heater values that the Gecko integration leaves out."""
+"""Show and change in.clear values that the Gecko integration leaves out."""
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .coordinator import InClearConfigEntry, InClearCoordinator
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.NUMBER,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: InClearConfigEntry) -> bool:
