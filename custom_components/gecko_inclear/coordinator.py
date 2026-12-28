@@ -138,7 +138,11 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
             self.config_entry.async_on_unload(
                 async_call_later(self.hass, SETTLE_SECONDS, self._async_look_again)
             )
-        if now - self._measuring_since < SETTLE_SECONDS - 1 or not spa.salt_raw:
+        # The spa has been seen to report 65535 (0xFFFF) before the first real value
+        if (
+            now - self._measuring_since < SETTLE_SECONDS - 1
+            or spa.salt_raw in (0, 0xFFFF)
+        ):
             return
         self._salt = SaltReading(spa.salt_raw / 10, dt_util.utcnow())
         await self._salt_store.async_save(
