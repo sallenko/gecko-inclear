@@ -6,7 +6,7 @@ It can also change the maintenance and boost levels, start and stop a boost, and
 
 ## Sensors
 
-Bromide salt, maintenance level, boost level and duration, cell current, generating bromine, in.clear flow and flow error, heater temperature, heater flow, filtration and economy times, and a warning when the Gecko integration shows old values.
+Bromide salt, the latest measured salt level and when it was measured, maintenance level, boost level and duration, cell current, generating bromine, in.clear flow and flow error, heater temperature, heater flow, filtration and economy times, and a warning when the Gecko integration shows old values.
 
 ## Controls
 

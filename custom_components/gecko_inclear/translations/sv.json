@@ -52,6 +52,12 @@
       },
       "filtration_hours": {
         "name": "Filtrering per dygn"
+      },
+      "salt_level": {
+        "name": "Bromsalt värde"
+      },
+      "salt_measured": {
+        "name": "Bromsalt senast mätt"
       }
     },
     "binary_sensor": {

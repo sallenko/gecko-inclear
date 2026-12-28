@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 import time
 from typing import Any
@@ -15,14 +15,17 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import (
     DOMAIN,
     GECKO_DOMAIN,
     REFRESH_SECONDS,
     SCAN_SECONDS,
+    SETTLE_SECONDS,
     STALE_AFTER_SECONDS,
 )
 from .decode import (
@@ -52,6 +55,14 @@ type InClearConfigEntry = ConfigEntry[InClearCoordinator]
 
 
 @dataclass(frozen=True)
+class SaltReading:
+    """The latest measurement of the salt level."""
+
+    level: float
+    measured: datetime
+
+
+@dataclass(frozen=True)
 class PassPlace:
     """One numbered filtration pass."""
 
@@ -70,6 +81,7 @@ class InClearData:
     passes: tuple[Any, ...] | None
     places: tuple[PassPlace, ...]
     stale: bool
+    salt: SaltReading | None
 
 
 class InClearCoordinator(DataUpdateCoordinator[InClearData]):
@@ -92,6 +104,11 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
         self._store: Store[dict[str, list[list[Any]]]] = Store(
             hass, 1, f"{DOMAIN}.{entry.entry_id}"
         )
+        self._salt_store: Store[dict[str, Any]] = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.salt"
+        )
+        self._salt: SaltReading | None = None
+        self._measuring_since: float | None = None
         # The passes of each Water Care mode
         self._places: dict[str, list[Place]] = {}
         self._saved: dict[str, list[list[Any]]] = {}
@@ -101,6 +118,38 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
         for mode, places in (await self._store.async_load() or {}).items():
             self._places[mode] = [Place(tuple(item), used) for item, used in places]
         self._saved = self._stored()
+        if (stored := await self._salt_store.async_load()) and (
+            measured := dt_util.parse_datetime(stored["measured"])
+        ):
+            self._salt = SaltReading(stored["level"], measured)
+
+    async def _async_follow_salt(self, spa: SpaValues) -> None:
+        """Keep the latest salt level.
+
+        The value only fits the gauge of the keypad while in.clear measures. The
+        first one seen may be left over from before, so it is not used.
+        """
+        if not spa.measuring:
+            self._measuring_since = None
+            return
+        now = time.monotonic()
+        if self._measuring_since is None:
+            self._measuring_since = now
+            self.config_entry.async_on_unload(
+                async_call_later(self.hass, SETTLE_SECONDS, self._async_look_again)
+            )
+        if now - self._measuring_since < SETTLE_SECONDS - 1 or not spa.salt_raw:
+            return
+        self._salt = SaltReading(spa.salt_raw / 10, dt_util.utcnow())
+        await self._salt_store.async_save(
+            {
+                "level": self._salt.level,
+                "measured": self._salt.measured.isoformat(),
+            }
+        )
+
+    async def _async_look_again(self, _now: datetime) -> None:
+        await self.async_refresh()
 
     def _mode_places(self, water_care: Any) -> list[Place]:
         return self._places.setdefault(str(water_care.mode), default_places())
@@ -154,6 +203,7 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
                 await self._async_read_inclear(facade.spa)
                 await facade.water_care.async_refresh_schedules()
             spa = decode(facade.spa.struct.status_block)
+            await self._async_follow_salt(spa)
             filtration, economy = self._schedules(facade)
             passes = get_passes(facade.water_care)
             places = self._place_passes(facade.water_care, passes)
@@ -172,6 +222,7 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
             passes=passes,
             places=places,
             stale=self._is_stale(spa.water_temp),
+            salt=self._salt,
         )
 
     async def _async_read_inclear(self, spa: Any) -> bool:

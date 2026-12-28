@@ -72,6 +72,18 @@ SENSORS = (
         value=lambda data: data.spa.boost_remaining,
     ),
     InClearSensorDescription(
+        key="salt_level",
+        translation_key="salt_level",
+        state_class=SensorStateClass.MEASUREMENT,
+        value=lambda data: data.salt.level if data.salt else None,
+    ),
+    InClearSensorDescription(
+        key="salt_measured",
+        translation_key="salt_measured",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value=lambda data: data.salt.measured if data.salt else None,
+    ),
+    InClearSensorDescription(
         key="salt_raw",
         translation_key="salt_raw",
         state_class=SensorStateClass.MEASUREMENT,

@@ -27,6 +27,9 @@ ACTION_BOOST_OFF = 3
 ACTION_BOOST_ON = 4
 ACTION_MEASURE_ON = 6
 
+# The menu that in.clear shows while it measures the salt
+MENU_DIAGNOSTIC = 12
+
 SALT_OK = "ok"
 SALT_LOW_WARNING = "low_warning"
 SALT_LOW = "low"
@@ -106,7 +109,7 @@ def decode(block: bytes) -> SpaValues:
             else None
         ),
         boost_remaining=_word(block, 550) << 16 | _word(block, 552),
-        measuring=bool(block[545] & 0x08),
+        measuring=block[574] == MENU_DIAGNOSTIC,
         salt_raw=_word(block, 568),
         cell_current=_word(block, 564),
         inclear_flow=bool(block[545] & 0x01),

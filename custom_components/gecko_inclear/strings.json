@@ -52,6 +52,12 @@
       },
       "filtration_hours": {
         "name": "Filtration per day"
+      },
+      "salt_level": {
+        "name": "Salt level"
+      },
+      "salt_measured": {
+        "name": "Salt last measured"
       }
     },
     "binary_sensor": {
