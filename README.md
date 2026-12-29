@@ -6,7 +6,7 @@ Nothing in the spa changes unless you, or an automation of yours, ask for it. Ev
 
 ## What the spa offers, and what is included
 
-The tables list what the spa's data contains, according to the field lists in [geckolib](https://github.com/gazoodle/geckolib).
+The spa sends all of these values. [geckolib](https://github.com/gazoodle/geckolib), the library behind the Gecko integration, includes field lists for in.clear but does not load them, and the Gecko integration has no in.clear entities. This integration reads the values directly from the spa's data and adds them to Home Assistant.
 
 - **Access:** *read* is a value you can only look at. *read + write* can also be changed.
 - **Included:** ✅ this integration has it. ➖ it does not.
