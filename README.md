@@ -72,11 +72,11 @@ Fields marked ➖ have not been tested. Their meaning is taken from Gecko's fiel
 | Water temperature at the heater | read | ✅ |
 | Water flow at the heater | read | ✅ Unknown while the heater is off, because the spa only checks it then |
 
-### Connection
+### Check of the Gecko integration
 
 | Value | Access | Included |
 |---|---|---|
-| Old values warning: the Gecko integration's temperature sensor has stopped updating, although new data still arrives from the spa. Solution: Restart Home Assistant. | calculated | ✅ |
+| Old values warning: the water temperature shown by the Gecko integration has differed from the water temperature in the spa's data for 5 minutes. Other values from the Gecko integration may also be old. Solution: Restart Home Assistant. | calculated | ✅ |
 
 ### Shown by the Gecko integration instead
 
