@@ -8,7 +8,7 @@ Nothing in the spa changes unless you, or an automation of yours, ask for it. Ev
 
 The spa sends all of these values. [geckolib](https://github.com/gazoodle/geckolib), the library behind the Gecko integration, includes field lists for in.clear but does not load them, and the Gecko integration has no in.clear entities. This integration reads the values directly from the spa's data and adds them to Home Assistant.
 
-- **Access:** *read* is a value you can only look at. *read + write* can also be changed.
+- **Access:** *read* is a value you can only look at. *read + write* can also be changed. *calculated* is worked out by this integration.
 - **Included:** ✅ this integration has it. ➖ it does not.
 
 Fields marked ➖ have not been tested. Their meaning is taken from Gecko's field names.
@@ -49,7 +49,7 @@ Fields marked ➖ have not been tested. Their meaning is taken from Gecko's fiel
 | Amount left of the boost | read | ✅ Raw value, not minutes |
 | Raw salt reading | read | ✅ Only meaningful during a measurement |
 | Amount left of the daily maintenance | read | ➖ |
-| Minutes remaining | read | ➖ Unclear what it counts |
+| Internal countdown in minutes (`RemainMinutes`) | read | ➖ What it counts down to is unknown |
 | Needed, maintenance and boost current | read | ➖ |
 | Supply voltage | read | ➖ |
 | Power output (PWM) and cell polarity | read | ➖ |
@@ -76,7 +76,7 @@ Fields marked ➖ have not been tested. Their meaning is taken from Gecko's fiel
 
 | Value | Access | Included |
 |---|---|---|
-| Warning that the Gecko integration shows old values | read | ✅ Worked out by this integration |
+| Old values warning: the Gecko integration's temperature sensor has stopped updating, although new data still arrives from the spa. Solution: Restart Home Assistant. | calculated | ✅ |
 
 ### Shown by the Gecko integration instead
 
