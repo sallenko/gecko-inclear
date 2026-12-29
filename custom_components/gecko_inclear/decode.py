@@ -57,6 +57,8 @@ class SpaValues:
     cell_current: int
     inclear_flow: bool
     inclear_flow_error: bool
+    supply_error: bool
+    compatibility_error: bool
     heater_temp: float
     circulating: bool
     heater_flow: bool | None
@@ -114,6 +116,8 @@ def decode(block: bytes) -> SpaValues:
         cell_current=_word(block, 564),
         inclear_flow=bool(block[545] & 0x01),
         inclear_flow_error=bool(block[570] & 0x40),
+        supply_error=bool(block[570] & 0x01),
+        compatibility_error=bool(block[570] & 0x80),
         heater_temp=round(_word(block, 317) / 18, 1),
         circulating=circulating,
         # The spa only detects flow while the heater is on

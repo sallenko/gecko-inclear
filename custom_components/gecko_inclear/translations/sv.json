@@ -73,6 +73,12 @@
       "inclear_flow_error": {
         "name": "Flödesfel i in.clear"
       },
+      "supply_error": {
+        "name": "För låg spänning"
+      },
+      "compatibility_error": {
+        "name": "Kompatibilitetsfel"
+      },
       "heater_flow": {
         "name": "Flöde vid värmaren"
       },

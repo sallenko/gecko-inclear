@@ -52,6 +52,18 @@ BINARY_SENSORS = (
         value=lambda data: data.spa.inclear_flow_error,
     ),
     InClearBinaryDescription(
+        key="supply_error",
+        translation_key="supply_error",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value=lambda data: data.spa.supply_error,
+    ),
+    InClearBinaryDescription(
+        key="compatibility_error",
+        translation_key="compatibility_error",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value=lambda data: data.spa.compatibility_error,
+    ),
+    InClearBinaryDescription(
         key="heater_flow",
         translation_key="heater_flow",
         value=lambda data: data.spa.heater_flow,

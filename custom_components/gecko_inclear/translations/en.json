@@ -73,6 +73,12 @@
       "inclear_flow_error": {
         "name": "in.clear flow error"
       },
+      "supply_error": {
+        "name": "Low supply voltage"
+      },
+      "compatibility_error": {
+        "name": "Compatibility error"
+      },
       "heater_flow": {
         "name": "Heater flow"
       },
