@@ -71,18 +71,12 @@ Fields marked ➖ have not been tested. Their meaning is taken from Gecko's fiel
 |---|---|---|
 | Water temperature at the heater | read | ✅ |
 | Water flow at the heater | read | ✅ Unknown while the heater is off, because the spa only checks it then |
-| Flow check, no-flow retries, high limit, over-temperature | read | ➖ |
-| Heater cooldown time, lowest and highest set temperature | read + write | ➖ Set by the spa maker |
 
-### Other parts of the spa
+### Connection
 
 | Value | Access | Included |
 |---|---|---|
 | Warning that the Gecko integration shows old values | read | ✅ Worked out by this integration |
-| Minutes left of standby, pumps and light | read + write | ➖ |
-| Time limits for pumps and light | read + write | ➖ Set by the spa maker |
-| Hour of the spa clock | read | ➖ The minutes have not been found |
-| Fuse, input current and output settings | read + write | ➖ Dangerous. A wrong value can damage the spa or cause a fire |
 
 ### Shown by the Gecko integration instead
 
