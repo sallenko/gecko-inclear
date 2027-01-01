@@ -106,6 +106,9 @@
       },
       "pass_2": {
         "name": "Filtration pass 2"
+      },
+      "pass_3": {
+        "name": "Filtration pass 3 (extra)"
       }
     },
     "button": {
@@ -125,6 +128,12 @@
       },
       "pass_2_stop": {
         "name": "Pass 2 stop"
+      },
+      "pass_3_start": {
+        "name": "Pass 3 start"
+      },
+      "pass_3_stop": {
+        "name": "Pass 3 stop"
       }
     }
   },
@@ -146,6 +155,25 @@
     },
     "overlap": {
       "message": "The passes would overlap. Nothing was changed."
+    },
+    "not_a_pass": {
+      "message": "Only a filtration pass can be given times."
+    }
+  },
+  "services": {
+    "set_pass": {
+      "name": "Set filtration pass",
+      "description": "Adds the pass to the spa, or moves it, and checks that the spa took it. Nothing is sent if the spa already has it.",
+      "fields": {
+        "start": {
+          "name": "Start",
+          "description": "When the pass starts, every day."
+        },
+        "stop": {
+          "name": "Stop",
+          "description": "When the pass stops."
+        }
+      }
     }
   }
 }

@@ -106,6 +106,9 @@
       },
       "pass_2": {
         "name": "Filtreringspass 2"
+      },
+      "pass_3": {
+        "name": "Filtreringspass 3 (extra)"
       }
     },
     "button": {
@@ -125,6 +128,12 @@
       },
       "pass_2_stop": {
         "name": "Pass 2 till"
+      },
+      "pass_3_start": {
+        "name": "Pass 3 från"
+      },
+      "pass_3_stop": {
+        "name": "Pass 3 till"
       }
     }
   },
@@ -146,6 +155,25 @@
     },
     "overlap": {
       "message": "Passen överlappar varandra. Inget är ändrat."
+    },
+    "not_a_pass": {
+      "message": "Bara ett filtreringspass kan få tider."
+    }
+  },
+  "services": {
+    "set_pass": {
+      "name": "Ställ in filtreringspass",
+      "description": "Lägger in passet i badet, eller flyttar det, och kontrollerar att badet tog emot det. Inget skickas om badet redan har det.",
+      "fields": {
+        "start": {
+          "name": "Från",
+          "description": "När passet startar, varje dag."
+        },
+        "stop": {
+          "name": "Till",
+          "description": "När passet slutar."
+        }
+      }
     }
   }
 }
