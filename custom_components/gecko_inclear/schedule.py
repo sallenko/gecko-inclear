@@ -12,7 +12,10 @@ DAY_MINUTES = 24 * 60
 type Times = tuple[int, int, int, int, int, int]
 
 # Every day 08-12 and 16-20, until other times have been seen
-DEFAULTS: tuple[Times, ...] = ((0, 6, 8, 0, 12, 0), (0, 6, 16, 0, 20, 0))
+MAIN_DEFAULTS: tuple[Times, ...] = ((0, 6, 8, 0, 12, 0), (0, 6, 16, 0, 20, 0))
+# The last pass is an extra one, 00:00-00:30
+DEFAULTS: tuple[Times, ...] = (*MAIN_DEFAULTS, (0, 6, 0, 0, 0, 30))
+EXTRA = len(MAIN_DEFAULTS)
 
 
 def get_passes(water_care: Any) -> tuple[Any, ...] | None:
@@ -75,11 +78,19 @@ def default_places() -> list[Place]:
     return [Place(item) for item in DEFAULTS]
 
 
+def fill_places(places: list[Place]) -> list[Place]:
+    """Add the places that an older version did not save."""
+    return places + default_places()[len(places) :]
+
+
 def assign(items: tuple[Any, ...], places: list[Place]) -> list[Any]:
     """Put the passes of the spa in their places, and remember them.
 
     The spa only numbers its passes by position, so taking away the first one
     renames the second. A pass is recognized by its times instead.
+
+    The extra place only takes a pass with exactly its own times, so that what
+    turns the extra pass off can never remove a pass made on the keypad.
     """
     found: list[Any] = [None] * len(places)
     left = list(items)
@@ -95,7 +106,7 @@ def assign(items: tuple[Any, ...], places: list[Place]) -> list[Any]:
                 take(index, item)
                 break
     for index in by_use:
-        if found[index] is None and left:
+        if index != EXTRA and found[index] is None and left:
             take(index, left[0])
     for place, item in zip(places, found, strict=True):
         place.used = item is not None
@@ -106,7 +117,8 @@ def assign(items: tuple[Any, ...], places: list[Place]) -> list[Any]:
 
 def next_times(index: int, places: list[Place], items: tuple[Any, ...]) -> Times | None:
     """Get the times that a pass would be given when it is turned on."""
-    for wanted in (places[index].times, DEFAULTS[index], *DEFAULTS):
+    others = () if index == EXTRA else MAIN_DEFAULTS
+    for wanted in (places[index].times, DEFAULTS[index], *others):
         if not any(overlap(wanted, times(item)) for item in items):
             return wanted
     return None

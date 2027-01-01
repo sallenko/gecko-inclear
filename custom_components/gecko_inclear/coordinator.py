@@ -43,6 +43,7 @@ from .schedule import (
     Times,
     assign,
     default_places,
+    fill_places,
     get_passes,
     next_times,
     overlap,
@@ -116,7 +117,9 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
     async def _async_setup(self) -> None:
         """Load which pass is which."""
         for mode, places in (await self._store.async_load() or {}).items():
-            self._places[mode] = [Place(tuple(item), used) for item, used in places]
+            self._places[mode] = fill_places(
+                [Place(tuple(item), used) for item, used in places]
+            )
         self._saved = self._stored()
         if (stored := await self._salt_store.async_load()) and (
             measured := dt_util.parse_datetime(stored["measured"])
@@ -350,6 +353,9 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
                     wanted.append(times(new))
                 if old is None and new is None:
                     return
+                if None not in (old, new) and times(old) == times(new):
+                    # The spa has it already, as it just told
+                    return
                 # Settle which place the pass belongs to before the spa changes
                 remembered = places[slot].times
                 places[slot].used = new is not None
@@ -387,7 +393,8 @@ class InClearCoordinator(DataUpdateCoordinator[InClearData]):
                 raise HomeAssistantError(
                     translation_domain=DOMAIN, translation_key="no_answer"
                 ) from err
-        if not confirmed:
+        if not confirmed and old is not None:
+            # A new pass may still turn up, and is then known by its new times
             places[slot].times = remembered
         await self.async_refresh()
         if not confirmed:

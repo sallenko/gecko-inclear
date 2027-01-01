@@ -1,0 +1,16 @@
+set_pass:
+  target:
+    entity:
+      integration: gecko_inclear
+      domain: switch
+  fields:
+    start:
+      required: true
+      example: "00:00:00"
+      selector:
+        time:
+    stop:
+      required: true
+      example: "00:30:00"
+      selector:
+        time:

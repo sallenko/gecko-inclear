@@ -1,0 +1,7 @@
+{
+  "services": {
+    "set_pass": {
+      "service": "mdi:air-filter"
+    }
+  }
+}

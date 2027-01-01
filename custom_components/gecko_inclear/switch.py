@@ -1,11 +1,18 @@
 """The in.clear boost."""
 
+from datetime import time
 from typing import Any
+
+import voluptuous as vol
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.entity_platform import (
+    AddConfigEntryEntitiesCallback,
+    async_get_current_platform,
+)
 
 from .const import DOMAIN, PASS_COUNT
 from .coordinator import InClearConfigEntry, InClearCoordinator
@@ -27,10 +34,21 @@ async def async_setup_entry(
             *(PassSwitch(entry.runtime_data, slot) for slot in range(PASS_COUNT)),
         ]
     )
+    async_get_current_platform().async_register_entity_service(
+        "set_pass",
+        {vol.Required("start"): cv.time, vol.Required("stop"): cv.time},
+        "async_set_pass",
+    )
 
 
 class BoostSwitch(InClearEntity, SwitchEntity):
     """Makes extra bromine for the time that the boost level gives."""
+
+    async def async_set_pass(self, start: time, stop: time) -> None:
+        """Refuse, since this is not a pass."""
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_a_pass"
+        )
 
     @property
     def is_on(self) -> bool:
@@ -110,6 +128,35 @@ class PassSwitch(InClearEntity, SwitchEntity):
                 GeckoWatercareScheduleType.FILTRATION,
                 0,
                 *wanted,
+            )
+
+        await self.coordinator.async_change_filtration(self._slot, change)
+
+    async def async_set_pass(self, start: time, stop: time) -> None:
+        """Give the spa this pass with these times, every day.
+
+        The passes are read from the spa first. Nothing is sent if the pass is
+        there already.
+        """
+        from geckolib import (  # noqa: PLC0415
+            GeckoWatercareSchedule,
+            GeckoWatercareScheduleType,
+        )
+
+        ends = (start.hour, start.minute, stop.hour, stop.minute)
+        if ends[:2] == ends[2:]:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="bad_time"
+            )
+
+        def change(old: Any) -> Any:
+            return GeckoWatercareSchedule(
+                old.mode if old else 0,
+                GeckoWatercareScheduleType.FILTRATION,
+                old.number if old else 0,
+                0,
+                6,
+                *ends,
             )
 
         await self.coordinator.async_change_filtration(self._slot, change)
