@@ -59,7 +59,7 @@ Fields marked ➖ have not been tested. Their meaning is taken from Gecko's fiel
 
 | Value | Access | Included |
 |---|---|---|
-| Two filtration passes in the active Water Care mode: on, off, start and stop | read + write | ✅ Overlapping passes are refused. The times are remembered while a pass is off |
+| Three filtration passes in the active Water Care mode: on, off, start and stop | read + write | ✅ Overlapping passes are refused. The times are remembered while a pass is off. The third is an extra pass: it is only recognized by its own times, so a pass made on the keypad is never taken for it |
 | All filtration times in the active Water Care mode | read | ✅ |
 | Filtration hours per day | read | ✅ |
 | Economy times | read + write | ✅ read only |
